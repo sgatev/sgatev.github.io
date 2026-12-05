@@ -6,10 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Stanislav Gatev's blog" />
     <title>{{ .Title }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="layout.css" />
+    <script>
+      (function () {
+        var dark;
+        try {
+          var stored = localStorage.getItem("darkModeEnabled");
+          if (stored !== null) dark = stored === "true";
+        } catch (e) {}
+        if (dark === undefined) {
+          dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        }
+        document.documentElement.classList.toggle("dark-mode", dark);
+      })();
+    </script>
+    <link rel="stylesheet" href="/layout.css" />
   </head>
   <body>
     <button id="dark-mode-toggle" onClick="toggleDarkMode()">◐&#xFE0E;</button>
@@ -25,7 +35,7 @@
         Creative Commons Attribution License
       </a>
     </footer>
-    <script src="dark-mode.js"></script>
+    <script src="/dark-mode.js"></script>
   </body>
 </html>
 {{ end }}

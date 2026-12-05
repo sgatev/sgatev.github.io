@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"text/template"
@@ -39,9 +40,14 @@ type metadata struct {
 }
 
 func extractMetadata(content []byte) (*metadata, []byte, error) {
-	parts := bytes.Split(content, []byte("---"))
+	// Front matter must open the file. Split only on the first two
+	// delimiters so that "---" in the body (e.g. a horizontal rule) is kept.
+	if !bytes.HasPrefix(content, []byte("---")) {
+		return nil, nil, fmt.Errorf("missing front matter")
+	}
+	parts := bytes.SplitN(content, []byte("---"), 3)
 	if len(parts) != 3 {
-		return nil, nil, fmt.Errorf("Invalid syntax")
+		return nil, nil, fmt.Errorf("unterminated front matter")
 	}
 
 	var meta metadata
@@ -164,6 +170,9 @@ func makeHtmlRenderer() *htmlRenderer {
 		KeepEndTags: true,
 	})
 	p.m.AddFunc("text/js", js.Minify)
+	// Inline <script> elements in HTML.
+	p.m.AddFuncRegexp(
+		regexp.MustCompile("^(application|text)/(x-)?(java|ecma)script$"), js.Minify)
 
 	return p
 }
@@ -189,7 +198,10 @@ func main() {
 	}
 
 	const genDir = "gen"
-	if err := os.Mkdir(genDir, os.ModePerm); err != nil {
+	if err := os.RemoveAll(genDir); err != nil {
+		log.Fatal(err)
+	}
+	if err := os.MkdirAll(genDir, 0755); err != nil {
 		log.Fatal(err)
 	}
 
@@ -201,6 +213,11 @@ func main() {
 
 	var posts []post
 	for _, postFile := range postFiles {
+		if postFile.IsDir() || filepath.Ext(postFile.Name()) != ".md" {
+			continue
+		}
+		slug := strings.TrimSuffix(postFile.Name(), ".md")
+
 		in := filepath.Join(postsDir, postFile.Name())
 		md, err := os.ReadFile(in)
 		if err != nil {
@@ -214,7 +231,7 @@ func main() {
 
 		posts = append(posts, post{
 			Title: meta.Title,
-			Path:  strings.Replace(postFile.Name(), ".md", "", 1),
+			Path:  slug,
 			Date:  meta.Date,
 		})
 
@@ -230,7 +247,7 @@ func main() {
 			RenderNodeHook: mdToHtmlRenderHook,
 		}))
 
-		out := filepath.Join(genDir, strings.Replace(postFile.Name(), "md", "html", 1))
+		out := filepath.Join(genDir, slug+".html")
 		templ := makePostTemplate(template.Must(template.ParseFiles(
 			"templates/post.html",
 			"templates/layout.html",

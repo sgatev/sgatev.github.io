@@ -1,15 +1,10 @@
-function darkModeEnabled() {
-  return localStorage.getItem("darkModeEnabled") === "true";
-}
-
-function setDarkMode(enabled) {
-  document.body.classList.toggle("dark-mode", enabled);
-  document.getElementById("dark-mode-toggle").style.display = "block";
-  localStorage.setItem("darkModeEnabled", enabled ? "true" : "false");
-}
-
+// The initial theme is applied by an inline script in <head> to avoid a flash
+// of the wrong theme. This file only wires up the toggle.
 function toggleDarkMode() {
-  setDarkMode(!darkModeEnabled());
+  const enabled = document.documentElement.classList.toggle("dark-mode");
+  try {
+    localStorage.setItem("darkModeEnabled", enabled ? "true" : "false");
+  } catch (e) {}
 }
 
-setDarkMode(darkModeEnabled());
+document.getElementById("dark-mode-toggle").style.display = "block";
