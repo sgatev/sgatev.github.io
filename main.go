@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	htmltemplate "html/template"
 	"io"
 	"log"
 	"os"
@@ -10,7 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"text/template"
+	texttemplate "text/template"
 	"time"
 
 	"github.com/alecthomas/chroma/v2"
@@ -27,6 +28,13 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	mdhtml "github.com/gomarkdown/markdown/html"
 	minifyhtml "github.com/tdewolff/minify/v2/html"
+)
+
+const (
+	genDir       = "gen"
+	postsDir     = "posts"
+	templatesDir = "templates"
+	fontsDir     = "fonts"
 )
 
 var (
@@ -90,8 +98,23 @@ func htmlCodeHighlight(w io.Writer, source, lang string) error {
 	return htmlCodeFormatter.Format(w, highlightStyle, it)
 }
 
+// renderCode writes a highlighted code block. If highlighting fails, it logs
+// a warning and falls back to a plain, escaped code block, so the post still
+// shows the code.
 func renderCode(w io.Writer, codeBlock *ast.CodeBlock) {
-	htmlCodeHighlight(w, string(codeBlock.Literal), string(codeBlock.Info))
+	source := string(codeBlock.Literal)
+	lang := string(codeBlock.Info)
+
+	// Highlight into a buffer so a failure doesn't leave partial output.
+	var buf bytes.Buffer
+	if err := htmlCodeHighlight(&buf, source, lang); err != nil {
+		log.Printf("warning: highlighting %q code block: %v", lang, err)
+		io.WriteString(w, "<pre><code>")
+		htmltemplate.HTMLEscape(w, codeBlock.Literal)
+		io.WriteString(w, "</code></pre>")
+		return
+	}
+	w.Write(buf.Bytes())
 }
 
 func mdToHtmlRenderHook(
@@ -109,80 +132,95 @@ func mdToHtmlRenderHook(
 	return ast.GoToNext, false
 }
 
-type htmlRenderer struct {
+func markdownToHtml(md []byte) []byte {
+	// A gomarkdown parser must not be reused, so make a new one per document.
+	p := parser.NewWithExtensions(
+		parser.CommonExtensions |
+			parser.AutoHeadingIDs |
+			parser.NoEmptyLineBeforeBlock |
+			parser.Footnotes)
+	doc := p.Parse(md)
+
+	return markdown.Render(doc, mdhtml.NewRenderer(mdhtml.RendererOptions{
+		Flags:          mdhtml.CommonFlags | mdhtml.HrefTargetBlank,
+		RenderNodeHook: mdToHtmlRenderHook,
+	}))
+}
+
+// executor is implemented by both html/template and text/template templates.
+type executor interface {
+	Execute(w io.Writer, data any) error
+}
+
+type renderer struct {
 	m *minify.M
 }
 
-func (p *htmlRenderer) renderHtml(
-	path string, templ *template.Template, args any) error {
-
-	var s strings.Builder
-	if err := templ.Execute(&s, args); err != nil {
-		return err
-	}
-
-	ms, err := p.m.String("text/html", s.String())
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, []byte(ms), 0644)
-}
-
-func (p *htmlRenderer) renderCss(
-	path string, templ *template.Template, args any) error {
-
-	var s strings.Builder
-	if err := templ.Execute(&s, args); err != nil {
-		return err
-	}
-
-	ms, err := p.m.String("text/css", s.String())
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, []byte(ms), 0644)
-}
-
-func (p *htmlRenderer) renderJs(
-	path string, templ *template.Template, args any) error {
-
-	var s strings.Builder
-	if err := templ.Execute(&s, args); err != nil {
-		return err
-	}
-
-	ms, err := p.m.String("text/js", s.String())
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, []byte(ms), 0644)
-}
-
-func makeHtmlRenderer() *htmlRenderer {
-	p := &htmlRenderer{}
-
-	p.m = minify.New()
-	p.m.AddFunc("text/css", css.Minify)
-	p.m.Add("text/html", &minifyhtml.Minifier{
+func newRenderer() *renderer {
+	m := minify.New()
+	m.AddFunc("text/css", css.Minify)
+	m.Add("text/html", &minifyhtml.Minifier{
 		KeepEndTags: true,
 	})
-	p.m.AddFunc("text/js", js.Minify)
-	// Inline <script> elements in HTML.
-	p.m.AddFuncRegexp(
+	// Standalone .js files and inline <script> elements in HTML.
+	m.AddFuncRegexp(
 		regexp.MustCompile("^(application|text)/(x-)?(java|ecma)script$"), js.Minify)
-
-	return p
+	return &renderer{m: m}
 }
 
-func makePostTemplate(layoutTempl *template.Template) *template.Template {
-	return layoutTempl.Lookup("layout.html")
+// render executes templ with args, minifies the result as mediatype and
+// writes it to path.
+func (r *renderer) render(
+	path, mediatype string, templ executor, args any) error {
+
+	var buf bytes.Buffer
+	if err := templ.Execute(&buf, args); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	minified, err := r.m.Bytes(mediatype, buf.Bytes())
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	return os.WriteFile(path, minified, 0644)
+}
+
+// parsePage parses the shared layout together with the page template that
+// defines its "article" block. Executing the result renders the full page.
+func parsePage(name string) *htmltemplate.Template {
+	return htmltemplate.Must(htmltemplate.ParseFiles(
+		filepath.Join(templatesDir, "layout.html"),
+		filepath.Join(templatesDir, name)))
+}
+
+func copyDir(dst, src string) error {
+	if err := os.MkdirAll(dst, 0755); err != nil {
+		return err
+	}
+
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(src, entry.Name()))
+		if err != nil {
+			return err
+		}
+		err = os.WriteFile(filepath.Join(dst, entry.Name()), content, 0644)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func main() {
-	r := makeHtmlRenderer()
+	r := newRenderer()
 
 	htmlCodeFormatter = chromahtml.New(
 		chromahtml.WithClasses(true),
@@ -197,7 +235,6 @@ func main() {
 		log.Fatalf("chroma: couldn't find style '%s'", highlightStyleName)
 	}
 
-	const genDir = "gen"
 	if err := os.RemoveAll(genDir); err != nil {
 		log.Fatal(err)
 	}
@@ -205,12 +242,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	const postsDir = "posts"
+	currentYear := time.Now().Year()
+
+	// Posts
 	postFiles, err := os.ReadDir(postsDir)
 	if err != nil {
 		log.Fatal(err)
 	}
 
+	postTempl := parsePage("post.html")
 	var posts []post
 	for _, postFile := range postFiles {
 		if postFile.IsDir() || filepath.Ext(postFile.Name()) != ".md" {
@@ -226,7 +266,7 @@ func main() {
 
 		meta, md, err := extractMetadata(md)
 		if err != nil {
-			log.Fatal(err)
+			log.Fatalf("%s: %v", in, err)
 		}
 
 		posts = append(posts, post{
@@ -235,35 +275,20 @@ func main() {
 			Date:  meta.Date,
 		})
 
-		p := parser.NewWithExtensions(
-			parser.CommonExtensions |
-				parser.AutoHeadingIDs |
-				parser.NoEmptyLineBeforeBlock |
-				parser.Footnotes)
-		doc := p.Parse(md)
-
-		html := markdown.Render(doc, mdhtml.NewRenderer(mdhtml.RendererOptions{
-			Flags:          mdhtml.CommonFlags | mdhtml.HrefTargetBlank,
-			RenderNodeHook: mdToHtmlRenderHook,
-		}))
-
 		out := filepath.Join(genDir, slug+".html")
-		templ := makePostTemplate(template.Must(template.ParseFiles(
-			"templates/post.html",
-			"templates/layout.html",
-			"templates/layout.css")))
 		args := struct {
-			Content     string
+			Content     htmltemplate.HTML
 			CurrentYear int
 			Date        time.Time
 			Title       string
 		}{
-			Content:     string(html),
-			CurrentYear: time.Now().Year(),
+			// Posts are trusted input, written by the site's author.
+			Content:     htmltemplate.HTML(markdownToHtml(md)),
+			CurrentYear: currentYear,
 			Date:        meta.Date,
 			Title:       meta.Title,
 		}
-		if err := r.renderHtml(out, templ, args); err != nil {
+		if err := r.render(out, "text/html", postTempl, args); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -272,18 +297,16 @@ func main() {
 	// index.html
 	{
 		out := filepath.Join(genDir, "index.html")
-		templ := template.Must(template.ParseFiles(
-			"templates/layout.html", "templates/index.html"))
 		args := struct {
 			CurrentYear int
 			Posts       []post
 			Title       string
 		}{
-			CurrentYear: time.Now().Year(),
+			CurrentYear: currentYear,
 			Posts:       posts,
 			Title:       "Index",
 		}
-		if err := r.renderHtml(out, templ, args); err != nil {
+		if err := r.render(out, "text/html", parsePage("index.html"), args); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -291,34 +314,34 @@ func main() {
 	// 404.html
 	{
 		out := filepath.Join(genDir, "404.html")
-		templ := template.Must(template.ParseFiles(
-			"templates/layout.html", "templates/404.html"))
 		args := struct {
 			CurrentYear int
 			Title       string
 		}{
-			CurrentYear: time.Now().Year(),
+			CurrentYear: currentYear,
 			Title:       "Oops!",
 		}
-		if err := r.renderHtml(out, templ, args); err != nil {
+		if err := r.render(out, "text/html", parsePage("404.html"), args); err != nil {
 			log.Fatal(err)
 		}
 	}
 
-	// layout.css
+	// layout.css (text/template: html/template's escaping is for HTML only)
 	{
 		var codeHighlightStyle strings.Builder
-		htmlCodeFormatter.WriteCSS(&codeHighlightStyle, highlightStyle)
+		if err := htmlCodeFormatter.WriteCSS(&codeHighlightStyle, highlightStyle); err != nil {
+			log.Fatal(err)
+		}
 
 		out := filepath.Join(genDir, "layout.css")
-		templ := template.Must(template.ParseFiles(
-			"templates/layout.css"))
+		templ := texttemplate.Must(texttemplate.ParseFiles(
+			filepath.Join(templatesDir, "layout.css")))
 		args := struct {
 			CodeHighlightStyle string
 		}{
 			CodeHighlightStyle: codeHighlightStyle.String(),
 		}
-		if err := r.renderCss(out, templ, args); err != nil {
+		if err := r.render(out, "text/css", templ, args); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -326,34 +349,15 @@ func main() {
 	// dark-mode.js
 	{
 		out := filepath.Join(genDir, "dark-mode.js")
-		templ := template.Must(template.ParseFiles(
-			"templates/dark-mode.js"))
-		if err := r.renderJs(out, templ, struct{}{}); err != nil {
+		templ := texttemplate.Must(texttemplate.ParseFiles(
+			filepath.Join(templatesDir, "dark-mode.js")))
+		if err := r.render(out, "text/javascript", templ, nil); err != nil {
 			log.Fatal(err)
 		}
 	}
 
 	// fonts
-	{
-		out := filepath.Join(genDir, "fonts")
-		if err := os.Mkdir(out, 0755); err != nil {
-			log.Fatal(err)
-		}
-
-		files, err := os.ReadDir("fonts")
-		if err != nil {
-			log.Fatal(err)
-		}
-		for _, file := range files {
-			content, err := os.ReadFile("fonts/" + file.Name())
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			err = os.WriteFile(out+"/"+file.Name(), content, 0755)
-			if err != nil {
-				log.Fatal(err)
-			}
-		}
+	if err := copyDir(filepath.Join(genDir, fontsDir), fontsDir); err != nil {
+		log.Fatal(err)
 	}
 }
