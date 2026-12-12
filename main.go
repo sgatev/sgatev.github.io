@@ -30,6 +30,9 @@ import (
 	minifyhtml "github.com/tdewolff/minify/v2/html"
 )
 
+// siteName is appended to page titles shown in the browser tab.
+const siteName = "Stanislav Gatev"
+
 const (
 	genDir       = "gen"
 	postsDir     = "posts"
@@ -280,12 +283,14 @@ func main() {
 			Content     htmltemplate.HTML
 			CurrentYear int
 			Date        time.Time
+			PageTitle   string
 			Title       string
 		}{
 			// Posts are trusted input, written by the site's author.
 			Content:     htmltemplate.HTML(markdownToHtml(md)),
 			CurrentYear: currentYear,
 			Date:        meta.Date,
+			PageTitle:   meta.Title + " · " + siteName,
 			Title:       meta.Title,
 		}
 		if err := r.render(out, "text/html", postTempl, args); err != nil {
@@ -299,12 +304,14 @@ func main() {
 		out := filepath.Join(genDir, "index.html")
 		args := struct {
 			CurrentYear int
+			PageTitle   string
 			Posts       []post
 			Title       string
 		}{
 			CurrentYear: currentYear,
+			PageTitle:   "Essays · " + siteName,
 			Posts:       posts,
-			Title:       "Essays · Stanislav Gatev",
+			Title:       "Essays",
 		}
 		if err := r.render(out, "text/html", parsePage("index.html"), args); err != nil {
 			log.Fatal(err)
@@ -316,9 +323,11 @@ func main() {
 		out := filepath.Join(genDir, "404.html")
 		args := struct {
 			CurrentYear int
+			PageTitle   string
 			Title       string
 		}{
 			CurrentYear: currentYear,
+			PageTitle:   "Oops!",
 			Title:       "Oops!",
 		}
 		if err := r.render(out, "text/html", parsePage("404.html"), args); err != nil {
