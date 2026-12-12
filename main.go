@@ -304,7 +304,7 @@ func main() {
 		}{
 			CurrentYear: currentYear,
 			Posts:       posts,
-			Title:       "Index",
+			Title:       "Essays · Stanislav Gatev",
 		}
 		if err := r.render(out, "text/html", parsePage("index.html"), args); err != nil {
 			log.Fatal(err)
