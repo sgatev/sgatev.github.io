@@ -176,6 +176,15 @@ h1 {
   margin: 1.5rem auto;
 }
 
+hr {
+  border: 0;
+  border-top: 1px solid #d9d9d9;
+}
+
+.dark-mode hr {
+  border-top-color: #333333;
+}
+
 #posts {
   list-style: none;
   padding: 0;
