@@ -147,13 +147,18 @@
   src: url('/fonts/fira-code-v22-latin-700.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
 }
 
+:root {
+  --font-size: 1.1375rem;
+  --line-height: 1.5;
+}
+
 body {
   display: grid;
   background-color: white;
   color: black;
   font-family: "Source Serif 4", serif;
-  font-size: 1.1375rem;
-  line-height: 1.5;
+  font-size: var(--font-size);
+  line-height: var(--line-height);
   margin: 3rem auto;
 
   /* Padding, necessary for mobile devices with smaller width. */
@@ -176,6 +181,11 @@ h1 {
   font-size: 2.5rem;
   line-height: 1.2;
   margin: 1.5rem auto;
+}
+
+/* Pages without a date above the title get the date line's space instead. */
+article > h1:first-child {
+  margin-top: calc(1.5rem + var(--font-size) * var(--line-height));
 }
 
 hr {
