@@ -1,161 +1,63 @@
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 200;
-  font-display: swap;
-  font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-ExtraLight.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 200;
-  font-display: swap;
-  font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-ExtraLightIt.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 300;
-  font-display: swap;
-  font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-Light.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 300;
-  font-display: swap;
-  font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-LightIt.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
+@font-face {
+  font-family: "Source Serif 4";
   font-weight: 400;
-  font-display: swap;
   font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-Regular.otf.woff2') format('woff2');
+  font-display: swap;
+  src: url("/fonts/SourceSerif4-Regular.otf.woff2") format("woff2");
 }
 
-@font-face{
-  font-family: 'Source Serif 4';
+@font-face {
+  font-family: "Source Serif 4";
   font-weight: 400;
-  font-display: swap;
   font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-It.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 600;
   font-display: swap;
-  font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-Semibold.otf.woff2') format('woff2');
+  src: url("/fonts/SourceSerif4-It.otf.woff2") format("woff2");
 }
 
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 600;
-  font-display: swap;
-  font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-SemiboldIt.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 700;
-  font-display: swap;
-  font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-Bold.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 700;
-  font-display: swap;
-  font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-BoldIt.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 900;
-  font-display: swap;
-  font-style: normal;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-Black.otf.woff2') format('woff2');
-}
-
-@font-face{
-  font-family: 'Source Serif 4';
-  font-weight: 900;
-  font-display: swap;
-  font-style: italic;
-  font-stretch: normal;
-  src: url('/fonts/SourceSerif4-BlackIt.otf.woff2') format('woff2');
-}
-
-/* fira-code-300 - latin */
 @font-face {
-  font-display: swap; /* Check https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display for other options. */
-  font-family: 'Fira Code';
+  font-family: "Source Serif 4";
+  font-weight: 700;
   font-style: normal;
-  font-weight: 300;
-  src: url('/fonts/fira-code-v22-latin-300.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
+  font-display: swap;
+  src: url("/fonts/SourceSerif4-Bold.otf.woff2") format("woff2");
 }
-/* fira-code-regular - latin */
+
 @font-face {
-  font-display: swap; /* Check https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display for other options. */
-  font-family: 'Fira Code';
-  font-style: normal;
+  font-family: "Fira Code";
   font-weight: 400;
-  src: url('/fonts/fira-code-v22-latin-regular.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
-}
-/* fira-code-500 - latin */
-@font-face {
-  font-display: swap; /* Check https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display for other options. */
-  font-family: 'Fira Code';
   font-style: normal;
-  font-weight: 500;
-  src: url('/fonts/fira-code-v22-latin-500.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
+  font-display: swap;
+  src: url("/fonts/fira-code-v22-latin-regular.woff2") format("woff2");
 }
-/* fira-code-600 - latin */
+
 @font-face {
-  font-display: swap; /* Check https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display for other options. */
-  font-family: 'Fira Code';
-  font-style: normal;
-  font-weight: 600;
-  src: url('/fonts/fira-code-v22-latin-600.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
-}
-/* fira-code-700 - latin */
-@font-face {
-  font-display: swap; /* Check https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display for other options. */
-  font-family: 'Fira Code';
-  font-style: normal;
+  font-family: "Fira Code";
   font-weight: 700;
-  src: url('/fonts/fira-code-v22-latin-700.woff2') format('woff2'); /* Chrome 36+, Opera 23+, Firefox 39+, Safari 12+, iOS 10+ */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/fira-code-v22-latin-700.woff2") format("woff2");
 }
 
 :root {
   --font-size: 1.1375rem;
   --line-height: 1.5;
+  --bg: white;
+  --fg: black;
+  --rule: #d9d9d9;
+  color-scheme: light;
+}
+
+:root.dark-mode {
+  --bg: black;
+  --fg: white;
+  --rule: #333333;
+  color-scheme: dark;
 }
 
 body {
   display: grid;
-  background-color: white;
-  color: black;
+  background-color: var(--bg);
+  color: var(--fg);
   font-family: "Source Serif 4", serif;
   font-size: var(--font-size);
   line-height: var(--line-height);
@@ -173,8 +75,7 @@ footer {
 }
 
 article {
-  display: inline-block;
-  width: 100%;
+  display: flow-root;
 }
 
 h1 {
@@ -190,15 +91,11 @@ article > h1:first-child {
 
 hr {
   border: 0;
-  border-top: 1px solid #d9d9d9;
+  border-top: 1px solid var(--rule);
 }
 
 footer hr {
   margin-bottom: 1.5rem;
-}
-
-.dark-mode hr {
-  border-top-color: #333333;
 }
 
 #posts {
@@ -216,9 +113,13 @@ code {
 }
 
 pre {
-  margin-block: 1em;
   margin-inline: 40px;
   overflow-x: auto;
+}
+
+/* Overrides the code highlighter's white background. */
+.dark-mode pre {
+  background-color: var(--bg);
 }
 
 @media (max-width: 600px) {
@@ -242,36 +143,19 @@ article a {
   text-decoration: none;
 }
 
-:root {
-  color-scheme: light;
-}
-
-:root.dark-mode {
-  color-scheme: dark;
-}
-
-.dark-mode body {
-  background-color: black;
-  color: white;
-}
-
-.dark-mode pre {
-  background-color: black;
-}
-
 #dark-mode-toggle {
+  all: unset;
+  position: absolute;
   top: 1rem;
   right: 1rem;
-  position: absolute;
-  font: inherit;
   font-size: 1.2rem;
-  background: none;
-  color: inherit;
-  border: none;
-  padding: 0;
   cursor: pointer;
-  outline: inherit;
   display: none;
+}
+
+#dark-mode-toggle:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
 }
 
 {{ .CodeHighlightStyle }}
