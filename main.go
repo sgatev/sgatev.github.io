@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/xml"
 	"fmt"
 	htmltemplate "html/template"
 	"io"
@@ -32,6 +33,9 @@ import (
 
 // siteName is appended to page titles shown in the browser tab.
 const siteName = "Stanislav Gatev"
+
+// siteURL is the site's public address, used for absolute links in the feed.
+const siteURL = "https://blog.sgatev.com"
 
 const (
 	genDir       = "gen"
@@ -70,9 +74,10 @@ func extractMetadata(content []byte) (*metadata, []byte, error) {
 }
 
 type post struct {
-	Title string
-	Path  string
-	Date  time.Time
+	Title   string
+	Path    string
+	Date    time.Time
+	Content string
 }
 
 func renderTitle(w io.Writer, entering bool) {
@@ -222,6 +227,79 @@ func copyDir(dst, src string) error {
 	return nil
 }
 
+type rssFeed struct {
+	XMLName xml.Name   `xml:"rss"`
+	Version string     `xml:"version,attr"`
+	Atom    string     `xml:"xmlns:atom,attr"`
+	Channel rssChannel `xml:"channel"`
+}
+
+type rssChannel struct {
+	Title       string      `xml:"title"`
+	Link        string      `xml:"link"`
+	Description string      `xml:"description"`
+	Language    string      `xml:"language"`
+	Self        rssSelfLink `xml:"atom:link"`
+	Items       []rssItem   `xml:"item"`
+}
+
+// rssSelfLink is the feed's own address, which feed validators expect.
+type rssSelfLink struct {
+	Href string `xml:"href,attr"`
+	Rel  string `xml:"rel,attr"`
+	Type string `xml:"type,attr"`
+}
+
+type rssItem struct {
+	Title       string  `xml:"title"`
+	Link        string  `xml:"link"`
+	GUID        rssGUID `xml:"guid"`
+	PubDate     string  `xml:"pubDate"`
+	Description string  `xml:"description"`
+}
+
+type rssGUID struct {
+	IsPermaLink bool   `xml:"isPermaLink,attr"`
+	Value       string `xml:",chardata"`
+}
+
+// writeFeed writes an RSS 2.0 feed of posts, newest first, with each post's
+// full content so it can be read in a feed reader.
+func writeFeed(path string, posts []post) error {
+	feed := rssFeed{
+		Version: "2.0",
+		Atom:    "http://www.w3.org/2005/Atom",
+		Channel: rssChannel{
+			Title:       siteName,
+			Link:        siteURL + "/",
+			Description: "Essays by " + siteName,
+			Language:    "en-us",
+			Self: rssSelfLink{
+				Href: siteURL + "/feed.xml",
+				Rel:  "self",
+				Type: "application/rss+xml",
+			},
+		},
+	}
+	for _, p := range posts {
+		link := siteURL + "/" + p.Path
+		feed.Channel.Items = append(feed.Channel.Items, rssItem{
+			Title:       p.Title,
+			Link:        link,
+			GUID:        rssGUID{IsPermaLink: true, Value: link},
+			PubDate:     p.Date.Format(time.RFC1123Z),
+			Description: p.Content,
+		})
+	}
+
+	out, err := xml.MarshalIndent(feed, "", "  ")
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	out = append([]byte(xml.Header), out...)
+	return os.WriteFile(path, out, 0644)
+}
+
 func main() {
 	r := newRenderer()
 
@@ -272,10 +350,12 @@ func main() {
 			log.Fatalf("%s: %v", in, err)
 		}
 
+		content := string(markdownToHtml(md))
 		posts = append(posts, post{
-			Title: meta.Title,
-			Path:  slug,
-			Date:  meta.Date,
+			Title:   meta.Title,
+			Path:    slug,
+			Date:    meta.Date,
+			Content: content,
 		})
 
 		out := filepath.Join(genDir, slug+".html")
@@ -287,7 +367,7 @@ func main() {
 			Title       string
 		}{
 			// Posts are trusted input, written by the site's author.
-			Content:     htmltemplate.HTML(markdownToHtml(md)),
+			Content:     htmltemplate.HTML(content),
 			CurrentYear: currentYear,
 			Date:        meta.Date,
 			PageTitle:   meta.Title + " · " + siteName,
@@ -316,6 +396,11 @@ func main() {
 		if err := r.render(out, "text/html", parsePage("index.html"), args); err != nil {
 			log.Fatal(err)
 		}
+	}
+
+	// feed.xml
+	if err := writeFeed(filepath.Join(genDir, "feed.xml"), posts); err != nil {
+		log.Fatal(err)
 	}
 
 	// 404.html
